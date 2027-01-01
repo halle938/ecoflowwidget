@@ -26,11 +26,8 @@ The portable build can also enable startup from the widget settings. Windows sto
 - Windows
 - .NET Framework 4.x and its C# compiler
 
-Run `BuildRelease.ps1` from this folder. The script compiles the widget and packages the installer.
-
 ## Source files
 
 - `Widget.cs`, `TaskbarWidget.cs`, `LayeredSurface.cs`, `SettingsForm.cs`, `Theme.cs`, and `Strings.cs` — widget application
 - `Setup.cs` — installer UI and installation logic
-- `BuildRelease.ps1` — builds the portable executable and installer
 - `README-ru.md` — Russian documentation
