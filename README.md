@@ -2,16 +2,14 @@
 
 A lightweight Windows desktop widget for monitoring an EcoFlow power station. It displays battery level, input and output power, and the estimated time remaining directly above the taskbar.
 
-<img width="555" height="100" alt="{7F636BF0-CC91-4910-AC0D-057460BB1592}" src="https://github.com/user-attachments/assets/6c989d98-a4c6-4430-97b2-e8614589c1ff" />
-
-
 ## Features
 
-- Configurable refresh interval from 0.5 to 60 seconds
+- Adjustable refresh interval slider from 0.5 to 60 seconds
 - Hides the “Refresh now” command when polling more often than once every five seconds
 - Compact taskbar panel with a system tray icon and controls
 - Configurable EcoFlow cloud connection for EU or US accounts
 - Optional serial number and battery capacity settings
+- Optional input-power display alongside output power while charging
 - Hides the remaining-time indicator when no estimate is available
 - Optional startup with Windows
 - Demo mode and multilingual interface

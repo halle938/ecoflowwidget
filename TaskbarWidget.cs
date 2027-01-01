@@ -196,6 +196,8 @@ namespace EcoFlowWidget {
         }
         string SocText() { return reading.Soc.HasValue ? Math.Round(reading.Soc.Value).ToString("0") + "%" : "—"; }
         string OutText() { return reading.Out.HasValue ? Math.Round(reading.Out.Value).ToString("0") + " " + L.T("watts") : "—"; }
+        string InText() { return reading.In.HasValue ? Math.Round(reading.In.Value).ToString("0") + " " + L.T("watts") : "—"; }
+        bool ShowInputValue() { return settings.ShowInputWhenCharging && reading.In.HasValue && reading.In.GetValueOrDefault() > reading.Out.GetValueOrDefault(); }
         void UpdateDisplay() {
             string tip=String.IsNullOrEmpty(reading.Error) ? "EcoFlow " + SocText() + " | " + OutText() + " | " + TimeText() + (settings.Demo ? " · " + L.T("demotag") : "") : "EcoFlow: " + reading.Error;
             tray.Text=tip.Length > 63 ? tip.Substring(0,63) : tip;
@@ -211,9 +213,17 @@ namespace EcoFlowWidget {
             if (IsHandleCreated && Visible) { RenderSurface(); Locate(); }
         }
         string[] Values() {
-            if (!reading.Minutes.HasValue)
-                return new string[] { SocText(), OutText() };
-            return new string[] { SocText(), OutText(), TimeText() };
+            var values=new List<string>();
+            values.Add(SocText()); values.Add(OutText());
+            if (ShowInputValue()) values.Add(InText());
+            if (reading.Minutes.HasValue && reading.Minutes.Value > 0) values.Add(TimeText());
+            return values.ToArray();
+        }
+        int GlyphKind(int index) {
+            if (index == 0) return 0;
+            if (index == 1) return 1;
+            if (ShowInputValue() && index == 2) return 2;
+            return 3;
         }
         static readonly string taskbarFont = FindTaskbarFont();
         static string FindTaskbarFont() {
@@ -275,7 +285,7 @@ namespace EcoFlowWidget {
                         pen.StartCap=LineCap.Round; pen.EndCap=LineCap.Round; pen.LineJoin=LineJoin.Round;
                         var values=Values(); var widths=MeasureValues(g,f); int x=8;
                         for (int i=0; i<values.Length; i++) {
-                            DrawGlyph(g,pen,x,i);
+                            DrawGlyph(g,pen,x,GlyphKind(i));
                             DrawCenteredText(g,values[i],f,brush,x+19);
                             x += 19+widths[i]+12;
                         }
@@ -292,6 +302,10 @@ namespace EcoFlowWidget {
                 g.DrawLine(p,3,9,10,9);
             } else if (kind == 1) {
                 g.DrawLines(p,new Point[] { new Point(10,0),new Point(3,10),new Point(8,10),new Point(6,18),new Point(15,7),new Point(10,7),new Point(10,0) });
+            } else if (kind == 2) {
+                g.DrawLine(p,5,1,5,7); g.DrawLine(p,12,1,12,7); g.DrawLine(p,3,7,14,7);
+                g.DrawLine(p,4,7,4,10); g.DrawLine(p,13,7,13,10); g.DrawLine(p,8.5f,10,8.5f,16);
+                g.DrawLine(p,6,16,11,16);
             } else {
                 g.DrawEllipse(p,1,1,16,16); g.DrawLines(p,new Point[] { new Point(9,4),new Point(9,9),new Point(12,11) });
             }

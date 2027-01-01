@@ -14,7 +14,7 @@ namespace EcoFlowWidgetSetup {
     class InstallSettings {
         public string AccessKey = "", SecretKey = "", Serial = "", Region = "EU";
         public double Capacity = 0;
-        public bool Demo = true, AutoStart = true;
+        public bool Demo = true, AutoStart = true, ShowInputWhenCharging = false;
         public int RefreshInterval = 1000;
         static string SettingsPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EcoFlowWidget","settings.dat"); } }
         public static InstallSettings Load() {

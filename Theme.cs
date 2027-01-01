@@ -184,10 +184,10 @@ namespace EcoFlowWidget {
     class DemoSwitch : CheckBox {
         public DemoSwitch(bool value) {
             Text=L.T("demo"); Checked=value; Height=Theme.S(34); Dock=DockStyle.Fill;
-            ForeColor=Theme.Text; Cursor=Cursors.Hand;
+            ForeColor=Theme.Text; BackColor=Theme.Window; Cursor=Cursors.Hand;
             SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
         }
-        protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(Theme.Window); }
+        protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(BackColor); }
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics; g.SmoothingMode=SmoothingMode.AntiAlias;
             int y=(Height-Theme.S(20))/2;
@@ -195,7 +195,78 @@ namespace EcoFlowWidget {
             using (var b=new SolidBrush(Checked ? Color.FromArgb(66,108,231) : Theme.Border)) g.FillPath(b,p);
             using (var b=new SolidBrush(Theme.Text)) g.FillEllipse(b,Checked ? Theme.S(19) : Theme.S(3),y+Theme.S(3),Theme.S(14),Theme.S(14));
             var r=new Rectangle(Theme.S(46),0,Width-Theme.S(46),Height);
-            TextRenderer.DrawText(g,Text,Font,r,Theme.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(g,Text,Font,r,Theme.Text,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
+        }
+    }
+    class RefreshSlider : Control {
+        const int Minimum=500, Maximum=60000;
+        int value;
+        public event EventHandler ValueChanged;
+        public int Value {
+            get { return value; }
+            set {
+                int next=Math.Max(Minimum,Math.Min(Maximum,value));
+                if (this.value == next) return;
+                this.value=next; Invalidate();
+                if (ValueChanged != null) ValueChanged(this,EventArgs.Empty);
+            }
+        }
+        public RefreshSlider(int initialValue) {
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Selectable,true);
+            BackColor=Theme.Window; Cursor=Cursors.Hand; TabStop=true; AccessibleRole=AccessibleRole.Slider;
+            AccessibleName=L.T("interval"); Height=Theme.S(30); Value=initialValue;
+        }
+        float ThumbX() {
+            float radius=Theme.S(8), left=radius+Theme.S(2), right=Math.Max(left+1,Width-radius-Theme.S(2));
+            double t=Math.Log((double)value/Minimum)/Math.Log((double)Maximum/Minimum);
+            return left+(right-left)*(float)Math.Max(0,Math.Min(1,t));
+        }
+        protected override void OnPaintBackground(PaintEventArgs e) { e.Graphics.Clear(BackColor); }
+        protected override void OnPaint(PaintEventArgs e) {
+            var g=e.Graphics; g.SmoothingMode=SmoothingMode.AntiAlias;
+            int radius=Theme.S(8), left=radius+Theme.S(2), right=Math.Max(left+1,Width-radius-Theme.S(2));
+            int cy=Height/2, track=Theme.S(4); float thumb=ThumbX();
+            var baseRect=Rectangle.FromLTRB(left,cy-track/2,right,cy+(track+1)/2);
+            using (var path=Theme.Round(baseRect,track/2)) using (var b=new SolidBrush(Theme.Border)) g.FillPath(b,path);
+            var filled=Rectangle.FromLTRB(left,cy-track/2,Math.Max(left+1,(int)thumb),cy+(track+1)/2);
+            using (var path=Theme.Round(filled,track/2)) using (var b=new SolidBrush(Theme.Accent)) g.FillPath(b,path);
+            using (var b=new SolidBrush(Theme.Text)) using (var pen=new Pen(Theme.Accent,Theme.S(2))) {
+                g.FillEllipse(b,thumb-radius,cy-radius,radius*2,radius*2);
+                g.DrawEllipse(pen,thumb-radius,cy-radius,radius*2,radius*2);
+            }
+            if (Focused) using (var pen=new Pen(Color.FromArgb(110,Theme.Accent),Theme.S(1)))
+                g.DrawEllipse(pen,thumb-radius-Theme.S(3),cy-radius-Theme.S(3),radius*2+Theme.S(6),radius*2+Theme.S(6));
+        }
+        void SetFromX(int x) {
+            float radius=Theme.S(8), left=radius+Theme.S(2), right=Math.Max(left+1,Width-radius-Theme.S(2));
+            double t=Math.Max(0,Math.Min(1,(x-left)/(double)(right-left)));
+            double raw=Minimum*Math.Pow((double)Maximum/Minimum,t);
+            int step=raw < 5000 ? 100 : raw < 20000 ? 500 : 1000;
+            Value=(int)(Math.Round(raw/step)*step);
+        }
+        protected override void OnMouseDown(MouseEventArgs e) {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left) { Focus(); Capture=true; SetFromX(e.X); }
+        }
+        protected override void OnMouseMove(MouseEventArgs e) {
+            base.OnMouseMove(e);
+            if (Capture && (e.Button & MouseButtons.Left) != 0) SetFromX(e.X);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Left) Capture=false;
+        }
+        protected override bool IsInputKey(Keys keyData) {
+            Keys key=keyData & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Home || key == Keys.End || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs e) {
+            int step=value < 5000 ? 100 : value < 20000 ? 500 : 1000;
+            if (e.KeyCode == Keys.Left) { Value=value-step; e.Handled=true; }
+            else if (e.KeyCode == Keys.Right) { Value=value+step; e.Handled=true; }
+            else if (e.KeyCode == Keys.Home) { Value=Minimum; e.Handled=true; }
+            else if (e.KeyCode == Keys.End) { Value=Maximum; e.Handled=true; }
+            base.OnKeyDown(e);
         }
     }
 }

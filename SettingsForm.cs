@@ -22,8 +22,9 @@ namespace EcoFlowWidget {
     }
     public class SettingsForm : Form {
         DarkField access, secret, serial, capacity;
-        DemoSwitch demo, startup;
-        ComboBox refreshInterval;
+        DemoSwitch demo, startup, showInput;
+        RefreshSlider refreshInterval;
+        Label intervalValue;
         RoundButton eu, us;
         Label message;
         string region;
@@ -43,7 +44,7 @@ namespace EcoFlowWidget {
             var noteSize=TextRenderer.MeasureText(L.T("note"),Font,new Size(content,1000),
                 TextFormatFlags.WordBreak|TextFormatFlags.NoPadding);
             int noteHeight=Math.Max(Theme.S(36),noteSize.Height+Theme.S(8));
-            int[] heights={66,36,88,88,88,42,42,42,0,48};
+            int[] heights={66,36,88,88,88,42,42,60,0,48};
             int height=pad*2+noteHeight;
             foreach (int h in heights) height+=Theme.S(h);
             ClientSize=new Size(width,height);
@@ -52,7 +53,7 @@ namespace EcoFlowWidget {
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
             for (int i=0; i<heights.Length; i++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute,i == 8 ? noteHeight : Theme.S(heights[i])));
             Controls.Add(grid);
-            var header=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
+            var header=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty, BackColor=Theme.Window };
             var mark=new BrandMark { Location=new Point(0,Theme.S(4)) }; header.Controls.Add(mark);
             var title=new Label { Text="EcoFlow · " + L.T("settings"), Font=Theme.Font(15,FontStyle.Bold), ForeColor=Theme.Text,
                 AutoEllipsis=true, Size=new Size(content-Theme.S(100),Theme.S(30)), Location=new Point(Theme.S(56),0) };
@@ -72,49 +73,51 @@ namespace EcoFlowWidget {
             };
             header.MouseDown+=drag; mark.MouseDown+=drag; title.MouseDown+=drag; sub.MouseDown+=drag;
             grid.Controls.Add(header,0,0); grid.SetColumnSpan(header,2);
-            var link=new LinkLabel { Text=L.T("keys"), AutoSize=true, ForeColor=Theme.Accent, LinkColor=Theme.Accent,
+            var link=new LinkLabel { Text=L.T("keys"), AutoSize=true, BackColor=Theme.Window, ForeColor=Theme.Accent, LinkColor=Theme.Accent,
                 ActiveLinkColor=Theme.Text, VisitedLinkColor=Theme.Accent, Anchor=AnchorStyles.Left, Margin=Padding.Empty };
             link.LinkClicked += delegate {
                 try { System.Diagnostics.Process.Start("https://developer-eu.ecoflow.com/"); }
                 catch { ShowMessage(L.T("urlerr")); }
             };
             grid.Controls.Add(link,0,1); grid.SetColumnSpan(link,2);
-            access=new DarkField(s.AccessKey,false); secret=new DarkField(s.SecretKey,true);
+            access=new DarkField(s.AccessKey,true); secret=new DarkField(s.SecretKey,true);
             serial=new DarkField(s.Serial,false); capacity=new DarkField(s.Capacity.ToString(CultureInfo.InvariantCulture),false);
-            grid.Controls.Add(Group(L.T("access"),access,true),0,2); grid.Controls.Add(Group(L.T("secret"),secret,false),1,2);
+            grid.Controls.Add(Group(L.T("access"),access,true),0,2); grid.Controls.Add(Group(L.T("secret"),secret,true),1,2);
             var serialGroup=Group(L.T("serial"),serial,false); serialGroup.Margin=Padding.Empty;
             grid.Controls.Add(serialGroup,0,3); grid.SetColumnSpan(serialGroup,2);
-            var segment=new FlowLayoutPanel { Dock=DockStyle.Fill, WrapContents=false, Margin=Padding.Empty };
+            var segment=new FlowLayoutPanel { Dock=DockStyle.Fill, WrapContents=false, Margin=Padding.Empty, BackColor=Theme.Window };
             eu=new RoundButton("EU",false) { Width=Theme.S(76), Height=Theme.S(50) };
             us=new RoundButton("US",false) { Width=Theme.S(76), Height=Theme.S(50) };
             segment.Padding=new Padding(0,Theme.S(4),0,0);
             eu.Click += delegate { region="EU"; UpdateRegion(); }; us.Click += delegate { region="US"; UpdateRegion(); };
             segment.Controls.Add(eu); segment.Controls.Add(us); UpdateRegion();
-            grid.Controls.Add(Group(L.T("region"),segment,true),0,4); grid.Controls.Add(Group(L.T("capacity"),capacity,false),1,4);
+            grid.Controls.Add(Group(L.T("region"),segment,true),0,4); grid.Controls.Add(Group(L.T("capacity"),capacity,true),1,4);
             demo=new DemoSwitch(s.Demo) { Margin=Padding.Empty };
-            grid.Controls.Add(demo,0,5); grid.SetColumnSpan(demo,2);
             startup=new DemoSwitch(s.AutoStart) { Text=L.T("startup"), Margin=Padding.Empty };
-            grid.Controls.Add(startup,0,6); grid.SetColumnSpan(startup,2);
-            var intervalRow=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
-            var intervalLabel=new Label { Text=L.T("interval"), Dock=DockStyle.Left, Width=Theme.S(190),
+            grid.Controls.Add(demo,0,5); grid.Controls.Add(startup,1,5);
+            showInput=new DemoSwitch(s.ShowInputWhenCharging) { Text=L.T("showinput"), Margin=Padding.Empty };
+            grid.Controls.Add(showInput,0,6); grid.SetColumnSpan(showInput,2);
+            var intervalRow=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty, BackColor=Theme.Window };
+            var intervalLabel=new Label { Text=L.T("interval"), Location=new Point(0,0), Size=new Size(Theme.S(140),Theme.S(30)),
                 ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular), TextAlign=ContentAlignment.MiddleLeft, Margin=Padding.Empty };
-            refreshInterval=new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList, FlatStyle=FlatStyle.Flat,
-                BackColor=Theme.Window, ForeColor=Theme.Text, Font=Theme.Font(9,FontStyle.Regular),
-                Width=Theme.S(130), Height=Theme.S(30), Location=new Point(Theme.S(190),Theme.S(5)), Margin=Padding.Empty };
-            int[] intervals=Settings.RefreshIntervals;
-            foreach (int ms in intervals) refreshInterval.Items.Add(ms < 1000 ? ms+" ms" : (ms%1000 == 0 ? (ms/1000)+" s" : (ms/1000.0).ToString("0.0",CultureInfo.InvariantCulture)+" s"));
-            int selected=0, distance=Int32.MaxValue;
-            for (int i=0; i<intervals.Length; i++) {
-                int delta=Math.Abs(intervals[i]-Settings.SafeRefreshInterval(s.RefreshInterval));
-                if (delta < distance) { selected=i; distance=delta; }
-            }
-            refreshInterval.SelectedIndex=selected;
-            intervalRow.Controls.Add(refreshInterval); intervalRow.Controls.Add(intervalLabel);
+            int sliderLeft=Theme.S(150), sliderWidth=Math.Max(Theme.S(80),content-Theme.S(245));
+            refreshInterval=new RefreshSlider(s.RefreshInterval) { Location=new Point(sliderLeft,Theme.S(1)), Size=new Size(sliderWidth,Theme.S(30)),
+                AccessibleName=L.T("interval"), AccessibleDescription=L.T("interval") };
+            intervalValue=new Label { Location=new Point(content-Theme.S(80),0), Size=new Size(Theme.S(80),Theme.S(30)),
+                ForeColor=Theme.Accent, Font=Theme.Font(10,FontStyle.Bold), TextAlign=ContentAlignment.MiddleRight, Margin=Padding.Empty };
+            var minValue=new Label { Text=IntervalText(500), Location=new Point(sliderLeft,Theme.S(32)), Size=new Size(Theme.S(48),Theme.S(18)),
+                ForeColor=Theme.Muted, Font=Theme.Font(8,FontStyle.Regular), TextAlign=ContentAlignment.MiddleLeft, Margin=Padding.Empty };
+            var maxValue=new Label { Text=IntervalText(60000), Location=new Point(sliderLeft+sliderWidth-Theme.S(48),Theme.S(32)), Size=new Size(Theme.S(48),Theme.S(18)),
+                ForeColor=Theme.Muted, Font=Theme.Font(8,FontStyle.Regular), TextAlign=ContentAlignment.MiddleRight, Margin=Padding.Empty };
+            intervalValue.Text=IntervalText(refreshInterval.Value);
+            refreshInterval.ValueChanged += delegate { intervalValue.Text=IntervalText(refreshInterval.Value); };
+            intervalRow.Controls.Add(intervalLabel); intervalRow.Controls.Add(refreshInterval);
+            intervalRow.Controls.Add(intervalValue); intervalRow.Controls.Add(minValue); intervalRow.Controls.Add(maxValue);
             grid.Controls.Add(intervalRow,0,7); grid.SetColumnSpan(intervalRow,2);
-            message=new Label { Text=L.T("note"), ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular),
+            message=new Label { Text=L.T("note"), BackColor=Theme.Window, ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular),
                 Dock=DockStyle.Fill, Margin=Padding.Empty, TextAlign=ContentAlignment.MiddleLeft };
             grid.Controls.Add(message,0,8); grid.SetColumnSpan(message,2);
-            var footer=new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.RightToLeft, WrapContents=false, Margin=Padding.Empty };
+            var footer=new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.RightToLeft, WrapContents=false, Margin=Padding.Empty, BackColor=Theme.Window };
             var save=new RoundButton(L.T("save"),true) { Width=Math.Max(Theme.S(100),TextRenderer.MeasureText(L.T("save"),Font).Width+Theme.S(28)) };
             var cancel=new RoundButton(L.T("cancel"),false) { Width=Math.Max(Theme.S(90),TextRenderer.MeasureText(L.T("cancel"),Font).Width+Theme.S(28)), DialogResult=DialogResult.Cancel };
             save.Click += delegate {
@@ -124,7 +127,7 @@ namespace EcoFlowWidget {
                 if (!demo.Checked && (String.IsNullOrWhiteSpace(access.Input.Text) || String.IsNullOrWhiteSpace(secret.Input.Text))) { ShowMessage(L.T("keyerr")); access.Input.Focus(); return; }
                 Result=new Settings { AccessKey=access.Input.Text.Trim(), SecretKey=secret.Input.Text.Trim(), Serial=serial.Input.Text.Trim(),
                     Region=region, Capacity=cap, Demo=demo.Checked, AutoStart=startup.Checked,
-                    RefreshInterval=Settings.RefreshIntervals[refreshInterval.SelectedIndex] };
+                    ShowInputWhenCharging=showInput.Checked, RefreshInterval=refreshInterval.Value };
                 DialogResult=DialogResult.OK; Close();
             };
             footer.Controls.Add(save); footer.Controls.Add(cancel);
@@ -136,6 +139,10 @@ namespace EcoFlowWidget {
             eu.SelectedState=region == "EU"; us.SelectedState=region == "US"; eu.Invalidate(); us.Invalidate();
         }
         void ShowMessage(string text) { message.Text=text; message.ForeColor=Color.FromArgb(255,165,130); }
+        static string IntervalText(int milliseconds) {
+            string seconds=milliseconds%1000 == 0 ? (milliseconds/1000).ToString(CultureInfo.CurrentCulture) : (milliseconds/1000.0).ToString("0.0",CultureInfo.CurrentCulture);
+            return seconds+" s";
+        }
         void UpdateRegionShape() {
             if (Width < 2 || Height < 2) return;
             using (var p=Theme.Round(new Rectangle(0,0,Width,Height),Theme.S(14))) {
@@ -143,10 +150,10 @@ namespace EcoFlowWidget {
             }
         }
         static Control Group(string text,Control input,bool gap) {
-            var group=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=2, Margin=new Padding(0,0,gap ? Theme.S(10) : 0,Theme.S(4)) };
+            var group=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=2, Margin=new Padding(0,0,gap ? Theme.S(10) : 0,Theme.S(4)), BackColor=Theme.Window };
             group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             group.RowStyles.Add(new RowStyle(SizeType.Absolute,Theme.S(24))); group.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var label=new Label { Text=text, Dock=DockStyle.Fill, ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular), TextAlign=ContentAlignment.MiddleLeft, Margin=Padding.Empty };
+            var label=new Label { Text=text, Dock=DockStyle.Fill, BackColor=Theme.Window, ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular), TextAlign=ContentAlignment.MiddleLeft, Margin=Padding.Empty };
             var field=input as DarkField;
             if (field != null) {
                 label.Cursor=Cursors.IBeam;
