@@ -1,6 +1,6 @@
 # EcoFlow Widget
 
-A lightweight Windows desktop widget for monitoring an EcoFlow power station. It displays battery level, input and output power, and the estimated time remaining directly above the taskbar.
+A lightweight Windows desktop widget for monitoring an EcoFlow power station. It displays battery level, output power, and the estimated time remaining directly above the taskbar.
 
 ## Features
 
