@@ -23,6 +23,7 @@ namespace EcoFlowWidget {
     public class SettingsForm : Form {
         DarkField access, secret, serial, capacity;
         DemoSwitch demo, startup;
+        ComboBox refreshInterval;
         RoundButton eu, us;
         Label message;
         string region;
@@ -42,14 +43,14 @@ namespace EcoFlowWidget {
             var noteSize=TextRenderer.MeasureText(L.T("note"),Font,new Size(content,1000),
                 TextFormatFlags.WordBreak|TextFormatFlags.NoPadding);
             int noteHeight=Math.Max(Theme.S(36),noteSize.Height+Theme.S(8));
-            int[] heights={66,36,88,88,88,42,42,0,48};
+            int[] heights={66,36,88,88,88,42,42,42,0,48};
             int height=pad*2+noteHeight;
             foreach (int h in heights) height+=Theme.S(h);
             ClientSize=new Size(width,height);
-            var grid=new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=Theme.Window, ColumnCount=2, RowCount=9,
+            var grid=new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=Theme.Window, ColumnCount=2, RowCount=10,
                 Padding=new Padding(pad), Margin=Padding.Empty };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            for (int i=0; i<heights.Length; i++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute,i == 7 ? noteHeight : Theme.S(heights[i])));
+            for (int i=0; i<heights.Length; i++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute,i == 8 ? noteHeight : Theme.S(heights[i])));
             Controls.Add(grid);
             var header=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
             var mark=new BrandMark { Location=new Point(0,Theme.S(4)) }; header.Controls.Add(mark);
@@ -94,9 +95,25 @@ namespace EcoFlowWidget {
             grid.Controls.Add(demo,0,5); grid.SetColumnSpan(demo,2);
             startup=new DemoSwitch(s.AutoStart) { Text=L.T("startup"), Margin=Padding.Empty };
             grid.Controls.Add(startup,0,6); grid.SetColumnSpan(startup,2);
+            var intervalRow=new Panel { Dock=DockStyle.Fill, Margin=Padding.Empty };
+            var intervalLabel=new Label { Text=L.T("interval"), Dock=DockStyle.Left, Width=Theme.S(190),
+                ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular), TextAlign=ContentAlignment.MiddleLeft, Margin=Padding.Empty };
+            refreshInterval=new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList, FlatStyle=FlatStyle.Flat,
+                BackColor=Theme.Window, ForeColor=Theme.Text, Font=Theme.Font(9,FontStyle.Regular),
+                Width=Theme.S(130), Height=Theme.S(30), Location=new Point(Theme.S(190),Theme.S(5)), Margin=Padding.Empty };
+            int[] intervals=Settings.RefreshIntervals;
+            foreach (int ms in intervals) refreshInterval.Items.Add(ms < 1000 ? ms+" ms" : (ms%1000 == 0 ? (ms/1000)+" s" : (ms/1000.0).ToString("0.0",CultureInfo.InvariantCulture)+" s"));
+            int selected=0, distance=Int32.MaxValue;
+            for (int i=0; i<intervals.Length; i++) {
+                int delta=Math.Abs(intervals[i]-Settings.SafeRefreshInterval(s.RefreshInterval));
+                if (delta < distance) { selected=i; distance=delta; }
+            }
+            refreshInterval.SelectedIndex=selected;
+            intervalRow.Controls.Add(refreshInterval); intervalRow.Controls.Add(intervalLabel);
+            grid.Controls.Add(intervalRow,0,7); grid.SetColumnSpan(intervalRow,2);
             message=new Label { Text=L.T("note"), ForeColor=Theme.Muted, Font=Theme.Font(9,FontStyle.Regular),
                 Dock=DockStyle.Fill, Margin=Padding.Empty, TextAlign=ContentAlignment.MiddleLeft };
-            grid.Controls.Add(message,0,7); grid.SetColumnSpan(message,2);
+            grid.Controls.Add(message,0,8); grid.SetColumnSpan(message,2);
             var footer=new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.RightToLeft, WrapContents=false, Margin=Padding.Empty };
             var save=new RoundButton(L.T("save"),true) { Width=Math.Max(Theme.S(100),TextRenderer.MeasureText(L.T("save"),Font).Width+Theme.S(28)) };
             var cancel=new RoundButton(L.T("cancel"),false) { Width=Math.Max(Theme.S(90),TextRenderer.MeasureText(L.T("cancel"),Font).Width+Theme.S(28)), DialogResult=DialogResult.Cancel };
@@ -106,11 +123,12 @@ namespace EcoFlowWidget {
                     Double.IsNaN(cap) || Double.IsInfinity(cap) || cap < 0 || cap > 1000000) { ShowMessage(L.T("caperr")); capacity.Input.Focus(); return; }
                 if (!demo.Checked && (String.IsNullOrWhiteSpace(access.Input.Text) || String.IsNullOrWhiteSpace(secret.Input.Text))) { ShowMessage(L.T("keyerr")); access.Input.Focus(); return; }
                 Result=new Settings { AccessKey=access.Input.Text.Trim(), SecretKey=secret.Input.Text.Trim(), Serial=serial.Input.Text.Trim(),
-                    Region=region, Capacity=cap, Demo=demo.Checked, AutoStart=startup.Checked };
+                    Region=region, Capacity=cap, Demo=demo.Checked, AutoStart=startup.Checked,
+                    RefreshInterval=Settings.RefreshIntervals[refreshInterval.SelectedIndex] };
                 DialogResult=DialogResult.OK; Close();
             };
             footer.Controls.Add(save); footer.Controls.Add(cancel);
-            grid.Controls.Add(footer,0,8); grid.SetColumnSpan(footer,2);
+            grid.Controls.Add(footer,0,9); grid.SetColumnSpan(footer,2);
             AcceptButton=save; CancelButton=cancel;
             Resize += delegate { UpdateRegionShape(); }; UpdateRegionShape();
         }

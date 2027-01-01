@@ -91,6 +91,7 @@ namespace EcoFlowWidget {
     }
     public class TaskbarWidget : Form {
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+        const int ManualRefreshThreshold=5000;
         Settings settings=Settings.Load();
         Reading reading=new Reading();
         NotifyIcon tray=new NotifyIcon();
@@ -102,7 +103,7 @@ namespace EcoFlowWidget {
         float scale=1;
         Icon currentIcon;
         ToolTip tooltip=new ToolTip();
-        ToolStripMenuItem showItem;
+        ToolStripMenuItem showItem, refreshItem;
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams {
             get { var cp=base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x00080000; return cp; }
@@ -117,7 +118,8 @@ namespace EcoFlowWidget {
                 var old=showItem.Image; showItem.Image=Theme.MenuIcon("show",enabled); if (old != null) old.Dispose();
                 if (!enabled) Hide(); else Locate();
             };
-            var refresh=menu.AddAction("refresh"); refresh.Click += delegate { RefreshData(); };
+            refreshItem=menu.AddAction("refresh"); refreshItem.Click += delegate { RefreshData(); };
+            ApplyRefreshInterval();
             var config=menu.AddAction("settings"); config.Click += delegate { OpenSettings(); };
             menu.Items.Add(new ToolStripSeparator());
             var exit=menu.AddAction("exit"); exit.Click += delegate { exiting=true; Close(); };
@@ -131,7 +133,7 @@ namespace EcoFlowWidget {
             tray.MouseClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             UpdateDisplay(); tray.Visible=true;
             Shown += delegate { Locate(); RefreshData(); if (openSettings) BeginInvoke((Action)delegate { OpenSettings(); }); };
-            dataTimer.Interval=1000; dataTimer.Tick += delegate { RefreshData(); }; dataTimer.Start();
+            dataTimer.Tick += delegate { RefreshData(); }; dataTimer.Start();
             layoutTimer.Interval=2500; layoutTimer.Tick += delegate { Locate(); if (Visible) RenderSurface(); }; layoutTimer.Start();
             zTimer.Interval=350; zTimer.Tick += delegate {
                 if (enabled && Visible && IsHandleCreated && !exiting) TaskbarLayout.KeepAboveTaskbar(Handle);
@@ -168,10 +170,15 @@ namespace EcoFlowWidget {
         void OpenSettings() {
             using (var f=new SettingsForm(settings)) {
                 if (f.ShowDialog() == DialogResult.OK && f.Result != null) {
-                    try { f.Result.Save(); settings=f.Result; reading=new Reading(); RefreshData(); }
+                    try { f.Result.Save(); settings=f.Result; ApplyRefreshInterval(); reading=new Reading(); RefreshData(); }
                     catch { MessageBox.Show(L.T("saveerr"),"EcoFlow"); }
                 }
             }
+        }
+        void ApplyRefreshInterval() {
+            settings.RefreshInterval=Settings.SafeRefreshInterval(settings.RefreshInterval);
+            dataTimer.Interval=settings.RefreshInterval;
+            if (refreshItem != null) refreshItem.Visible=settings.RefreshInterval >= ManualRefreshThreshold;
         }
         async void RefreshData() {
             if (busy) return;

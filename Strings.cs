@@ -12,7 +12,13 @@ namespace EcoFlowWidget {
             {"fr|startup","Démarrer à l’ouverture de session Windows"}, {"es|startup","Iniciar al iniciar sesión en Windows"},
             {"pl|startup","Uruchamiaj po zalogowaniu do Windows"}, {"it|startup","Avvia all’accesso a Windows"},
             {"pt|startup","Iniciar ao entrar no Windows"}, {"zh|startup","登录 Windows 时启动"},
-            {"ja|startup","Windowsへのサインイン時に起動"}, {"ko|startup","Windows 로그인 시 시작"}
+            {"ja|startup","Windowsへのサインイン時に起動"}, {"ko|startup","Windows 로그인 시 시작"},
+            {"en|interval","Refresh interval"}, {"ru|interval","Интервал обновления"},
+            {"uk|interval","Інтервал оновлення"}, {"de|interval","Aktualisierungsintervall"},
+            {"fr|interval","Intervalle d’actualisation"}, {"es|interval","Intervalo de actualización"},
+            {"pl|interval","Częstotliwość odświeżania"}, {"it|interval","Intervallo di aggiornamento"},
+            {"pt|interval","Intervalo de atualização"}, {"zh|interval","刷新间隔"},
+            {"ja|interval","更新間隔"}, {"ko|interval","새로 고침 간격"}
         };
         static readonly Dictionary<string,string[]> words=new Dictionary<string,string[]> {
             {"en", Split("Settings|Show on taskbar|Refresh now|Exit|Station connection and display|Get keys|Access Key|Secret Key|Serial number|Region|Capacity, Wh|Demo mode|Leave the serial number blank to find a station automatically. Capacity is used if the station does not report time. Keys are encrypted.|Save|Cancel|Enter capacity in Wh or 0.|Both keys are required for cloud access.|Could not save settings.|EcoFlow Widget is already running. Check the system tray.|Open developer-eu.ecoflow.com in your browser.|EcoFlow API error {0}. Check the keys and region.|No devices in the EcoFlow account.|Could not read the device list.|This model's data fields were not recognized.|Cannot reach EcoFlow.|EcoFlow: HTTP {0}.|Demo|Until charged|Until empty|W|h|min")},
