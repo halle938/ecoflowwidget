@@ -18,8 +18,6 @@ Telemetry availability varies by station model and the data provided by the EcoF
 
 ## Packages
 
-Run `BuildRelease.ps1` in PowerShell on Windows to build:
-
 - `release/EcoFlowWidget-Setup.exe` — installer with an install-folder picker and a startup option
 - `release/EcoFlowWidget-Portable.exe` — single-file portable build; settings are stored in `%LOCALAPPDATA%\EcoFlowWidget`
 
@@ -34,5 +32,4 @@ The portable build can also enable startup from the widget settings. Windows sto
 
 - `Widget.cs`, `TaskbarWidget.cs`, `LayeredSurface.cs`, `SettingsForm.cs`, `Theme.cs`, and `Strings.cs` — widget application
 - `Setup.cs` — installer UI and installation logic
-- `BuildRelease.ps1` — builds the portable executable and installer
 - `README-ru.md` — Russian documentation
