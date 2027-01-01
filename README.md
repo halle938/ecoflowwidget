@@ -21,10 +21,10 @@ Telemetry availability varies by station model and the data provided by the EcoF
 
 The portable build can also enable startup from the widget settings. Windows stores its current executable path in the per-user startup registry entry.
 
-## Build requirements
+## Runtime requirements
 
-- Windows
-- .NET Framework 4.x and its C# compiler
+- Windows with .NET Framework 4.x
+- Internet access and EcoFlow API keys for live station data; not required for demo mode
 
 ## Source files
 
