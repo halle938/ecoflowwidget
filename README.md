@@ -32,4 +32,3 @@ The portable build can also enable startup from the widget settings. Windows sto
 
 - `Widget.cs`, `TaskbarWidget.cs`, `LayeredSurface.cs`, `SettingsForm.cs`, `Theme.cs`, and `Strings.cs` — widget application
 - `Setup.cs` — installer UI and installation logic
-- `README-ru.md` — Russian documentation
