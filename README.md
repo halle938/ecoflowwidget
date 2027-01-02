@@ -11,6 +11,7 @@ A lightweight Windows desktop widget for monitoring an EcoFlow power station. It
 - Configurable EcoFlow cloud connection for EU or US accounts
 - Optional serial number and battery capacity settings
 - Optional input-power display alongside output power while charging
+- Automatically shows power readings of 1,000 W or more in kW with two decimal places
 - Hides the remaining-time indicator when no estimate is available
 - Optional startup with Windows
 - Demo mode and multilingual interface

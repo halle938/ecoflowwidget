@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -286,8 +287,14 @@ namespace EcoFlowWidget {
             return m >= 60 ? String.Format("{0} {1} {2:00} {3}",m/60,L.T("hour"),m%60,L.T("minute")) : m + " " + L.T("minute");
         }
         string SocText() { return reading.Soc.HasValue ? Math.Round(reading.Soc.Value).ToString("0") + "%" : "—"; }
-        string OutText() { return reading.Out.HasValue ? Math.Round(reading.Out.Value).ToString("0") + " " + L.T("watts") : "—"; }
-        string InText() { return reading.In.HasValue ? Math.Round(reading.In.Value).ToString("0") + " " + L.T("watts") : "—"; }
+        string PowerText(double? value) {
+            if (!value.HasValue) return "—";
+            if (value.Value >= 1000)
+                return (value.Value/1000.0).ToString("0.00",CultureInfo.InvariantCulture) + " " + L.T("kilowatts");
+            return Math.Round(value.Value).ToString("0",CultureInfo.InvariantCulture) + " " + L.T("watts");
+        }
+        string OutText() { return PowerText(reading.Out); }
+        string InText() { return PowerText(reading.In); }
         bool ShowInputValue() { return settings.ShowInputWhenCharging && reading.In.HasValue && reading.In.GetValueOrDefault() > reading.Out.GetValueOrDefault(); }
         void UpdateDisplay() {
             string tip=String.IsNullOrEmpty(reading.Error) ? "EcoFlow " + SocText() + " | " + OutText() + " | " + TimeText() + (settings.Demo ? " · " + L.T("demotag") : "") : "EcoFlow: " + reading.Error;
