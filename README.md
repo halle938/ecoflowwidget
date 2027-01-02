@@ -7,6 +7,7 @@ A lightweight Windows desktop widget for monitoring an EcoFlow power station. It
 - Adjustable refresh interval slider from 0.5 to 60 seconds
 - Hides the “Refresh now” command when polling more often than once every five seconds
 - Compact taskbar panel with a system tray icon and controls
+- Optional setting to show the widget on all detected taskbars; disabled by default
 - Configurable EcoFlow cloud connection for EU or US accounts
 - Optional serial number and battery capacity settings
 - Optional input-power display alongside output power while charging

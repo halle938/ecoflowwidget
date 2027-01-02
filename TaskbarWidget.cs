@@ -10,6 +10,11 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace EcoFlowWidget {
+    sealed class TaskbarPlacement {
+        public IntPtr Taskbar;
+        public Rectangle Bounds;
+        public float Scale;
+    }
     static class TaskbarLayout {
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
@@ -20,6 +25,9 @@ namespace EcoFlowWidget {
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc callback, IntPtr state);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int capacity);
+        delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr state);
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         public static void EnableDpi() {
@@ -37,17 +45,40 @@ namespace EcoFlowWidget {
             }
             SetWindowPos(hwnd,new IntPtr(-1),0,0,0,0,0x0001 | 0x0002 | 0x0010 | 0x0200);
         }
-        public static Rectangle Locate(int logicalWidth, out float scale) {
-            scale=1;
-            IntPtr bar=FindWindow("Shell_TrayWnd", null); RECT b;
-            if (bar == IntPtr.Zero || !GetWindowRect(bar, out b) || b.Right-b.Left < b.Bottom-b.Top) return Rectangle.Empty;
-            var screen=Screen.PrimaryScreen.Bounds;
+        static string WindowClass(IntPtr hwnd) {
+            var name=new System.Text.StringBuilder(128);
+            GetClassName(hwnd,name,name.Capacity); return name.ToString();
+        }
+        public static IntPtr PrimaryHandle { get { return FindWindow("Shell_TrayWnd",null); } }
+        public static List<TaskbarPlacement> LocateAll(int logicalWidth,bool allTaskbars) {
+            var bars=new List<IntPtr>();
+            IntPtr primary=PrimaryHandle;
+            if (primary != IntPtr.Zero) bars.Add(primary);
+            if (allTaskbars) EnumWindows(delegate(IntPtr hwnd,IntPtr state) {
+                    string cls=WindowClass(hwnd);
+                    if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") {
+                        bool found=false; foreach (IntPtr item in bars) if (item == hwnd) { found=true; break; }
+                        if (!found) bars.Add(hwnd);
+                    }
+                    return true;
+                },IntPtr.Zero);
+            var placements=new List<TaskbarPlacement>();
+            foreach (IntPtr bar in bars) {
+                var placement=LocateOne(bar,logicalWidth);
+                if (placement != null) placements.Add(placement);
+            }
+            return placements;
+        }
+        static TaskbarPlacement LocateOne(IntPtr bar,int logicalWidth) {
+            RECT b;
+            if (bar == IntPtr.Zero || !GetWindowRect(bar,out b) || b.Right-b.Left < b.Bottom-b.Top) return null;
+            Rectangle screen=Screen.FromHandle(bar).Bounds;
             var barRect=Rectangle.FromLTRB(b.Left,b.Top,b.Right,b.Bottom);
             var visible=Rectangle.Intersect(screen,barRect);
-            if (visible.Height < 24) return Rectangle.Empty;
-            scale=Math.Max(1f, Math.Min(4f, barRect.Height / 48f));
+            if (visible.Height < 24) return null;
+            float scale=Math.Max(1f,Math.Min(4f,barRect.Height/48f));
             int width=(int)Math.Round(logicalWidth*scale), height=(int)Math.Round(32*scale), gap=(int)Math.Round(6*scale);
-            if (height > visible.Height || width+gap*2 > visible.Width) return Rectangle.Empty;
+            if (height > visible.Height || width+gap*2 > visible.Width) return null;
             IntPtr foreground=GetForegroundWindow(); RECT f;
             uint shellPid=0, foregroundPid=0;
             GetWindowThreadProcessId(bar,out shellPid);
@@ -55,16 +86,15 @@ namespace EcoFlowWidget {
             if (foreground != IntPtr.Zero && foregroundPid != shellPid &&
                 foregroundPid != (uint)System.Diagnostics.Process.GetCurrentProcess().Id &&
                 !IsZoomed(foreground) && GetWindowRect(foreground,out f) &&
-                f.Left <= screen.Left && f.Top <= screen.Top && f.Right >= screen.Right && f.Bottom >= screen.Bottom) return Rectangle.Empty;
+                f.Left <= screen.Left && f.Top <= screen.Top && f.Right >= screen.Right && f.Bottom >= screen.Bottom) return null;
             var occupied=new List<Rectangle>();
             try {
                 var root=AutomationElement.FromHandle(bar);
                 var cond=new OrCondition(
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
-                    new PropertyCondition(AutomationElement.ClassNameProperty, "TrayNotifyWnd"));
-                var cache=new CacheRequest();
-                cache.Add(AutomationElement.BoundingRectangleProperty);
+                    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),
+                    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                    new PropertyCondition(AutomationElement.ClassNameProperty,"TrayNotifyWnd"));
+                var cache=new CacheRequest(); cache.Add(AutomationElement.BoundingRectangleProperty);
                 using (cache.Activate()) {
                     var items=root.FindAll(TreeScope.Descendants,cond);
                     foreach (AutomationElement item in items) {
@@ -74,22 +104,38 @@ namespace EcoFlowWidget {
                         if (rect.IntersectsWith(barRect)) occupied.Add(rect);
                     }
                 }
-            } catch { return Rectangle.Empty; }
-            if (occupied.Count == 0) return Rectangle.Empty;
-            // Prefer the free space immediately to the left of the notification area.
-            // If it is too narrow, look immediately to the left of the Start button.
+            } catch { occupied.Clear(); }
             int top=barRect.Top+(barRect.Height-height)/2;
-            for (int x=visible.Right-width-gap; x>=visible.Left+gap; x-=Math.Max(1,(int)(4*scale))) {
+            for (int x=visible.Right-width-gap;x>=visible.Left+gap;x-=Math.Max(1,(int)(4*scale))) {
                 var candidate=new Rectangle(x,top,width,height);
                 var padded=Rectangle.Inflate(candidate,gap/2,0);
                 bool free=true;
                 foreach (var r in occupied) if (padded.IntersectsWith(r)) { free=false; break; }
-                if (free) return candidate;
+                if (free) return new TaskbarPlacement { Taskbar=bar,Bounds=candidate,Scale=scale };
             }
-            return Rectangle.Empty;
+            if (occupied.Count == 0)
+                return new TaskbarPlacement { Taskbar=bar,Bounds=new Rectangle(visible.Right-width-gap,top,width,height),Scale=scale };
+            return null;
         }
     }
     public class TaskbarWidget : Form {
+        sealed class MirrorSurface : Form {
+            public float ScaleFactor;
+            public IntPtr Taskbar;
+            public MirrorSurface(ContextMenuStrip menu) {
+                Text="EcoFlow Widget"; FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
+                StartPosition=FormStartPosition.Manual; BackColor=Color.FromArgb(32,32,32); ContextMenuStrip=menu;
+            }
+            protected override bool ShowWithoutActivation { get { return true; } }
+            protected override CreateParams CreateParams {
+                get { var cp=base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x00080000; return cp; }
+            }
+            public void Apply(TaskbarPlacement placement) {
+                Taskbar=placement.Taskbar; ScaleFactor=placement.Scale;
+                if (Bounds != placement.Bounds) Bounds=placement.Bounds;
+                if (!Visible) Show();
+            }
+        }
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
         const int ManualRefreshThreshold=5000;
         Settings settings=Settings.Load();
@@ -104,6 +150,7 @@ namespace EcoFlowWidget {
         Icon currentIcon;
         ToolTip tooltip=new ToolTip();
         ToolStripMenuItem showItem, refreshItem;
+        readonly Dictionary<IntPtr,MirrorSurface> mirrors=new Dictionary<IntPtr,MirrorSurface>();
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams {
             get { var cp=base.CreateParams; cp.ExStyle |= 0x80 | 0x08000000 | 0x00080000; return cp; }
@@ -116,7 +163,7 @@ namespace EcoFlowWidget {
             showItem.CheckedChanged += delegate {
                 enabled=showItem.Checked;
                 var old=showItem.Image; showItem.Image=Theme.MenuIcon("show",enabled); if (old != null) old.Dispose();
-                if (!enabled) Hide(); else Locate();
+                if (!enabled) { Hide(); HideMirrors(); } else Locate();
             };
             refreshItem=menu.AddAction("refresh"); refreshItem.Click += delegate { RefreshData(); };
             ApplyRefreshInterval();
@@ -129,38 +176,79 @@ namespace EcoFlowWidget {
                 if (prior != L.Language) UpdateDisplay();
             };
             ContextMenuStrip=menu; tray.ContextMenuStrip=menu; tray.Text="EcoFlow Widget";
-            MouseClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             tray.MouseClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             UpdateDisplay(); tray.Visible=true;
             Shown += delegate { Locate(); RefreshData(); if (openSettings) BeginInvoke((Action)delegate { OpenSettings(); }); };
             dataTimer.Tick += delegate { RefreshData(); }; dataTimer.Start();
-            layoutTimer.Interval=2500; layoutTimer.Tick += delegate { Locate(); if (Visible) RenderSurface(); }; layoutTimer.Start();
+            layoutTimer.Interval=2500; layoutTimer.Tick += delegate { Locate(); RenderSurface(); }; layoutTimer.Start();
             zTimer.Interval=350; zTimer.Tick += delegate {
-                if (enabled && Visible && IsHandleCreated && !exiting) TaskbarLayout.KeepAboveTaskbar(Handle);
+                if (enabled && !exiting) {
+                    if (Visible && IsHandleCreated) TaskbarLayout.KeepAboveTaskbar(Handle);
+                    foreach (var mirror in mirrors.Values)
+                        if (mirror.Visible && mirror.IsHandleCreated) TaskbarLayout.KeepAboveTaskbar(mirror.Handle);
+                }
             }; zTimer.Start();
-            FormClosing += delegate(object sender, FormClosingEventArgs e) { if (!exiting && e.CloseReason == CloseReason.UserClosing) { e.Cancel=true; enabled=false; showItem.Checked=false; Hide(); } };
-            FormClosed += delegate { dataTimer.Dispose(); layoutTimer.Dispose(); zTimer.Dispose(); tooltip.Dispose(); tray.Visible=false; tray.Dispose(); if (currentIcon != null) currentIcon.Dispose(); menu.Dispose(); };
+            FormClosing += delegate(object sender, FormClosingEventArgs e) { if (!exiting && e.CloseReason == CloseReason.UserClosing) { e.Cancel=true; enabled=false; showItem.Checked=false; Hide(); HideMirrors(); } };
+            FormClosed += delegate {
+                CloseMirrors();
+                dataTimer.Dispose(); layoutTimer.Dispose(); zTimer.Dispose(); tooltip.Dispose(); tray.Visible=false; tray.Dispose();
+                if (currentIcon != null) currentIcon.Dispose(); menu.Dispose();
+            };
         }
         async void Locate() {
             if (locating || !enabled || exiting) return;
             locating=true;
-            float[] s=new float[1]; int width=logicalWidth;
-            Rectangle r=await Task.Run(delegate { return TaskbarLayout.Locate(width,out s[0]); });
+            int width=logicalWidth;
+            bool allTaskbars=settings.ShowOnAllTaskbars;
+            List<TaskbarPlacement> placements=await Task.Run(delegate { return TaskbarLayout.LocateAll(width,allTaskbars); });
             locating=false;
             if (IsDisposed || exiting || !enabled) return;
-            if (r.IsEmpty) {
+            if (placements.Count == 0) {
                 // UI Automation can briefly lose the taskbar tree while Explorer handles a click.
                 // Keep the last position through short interruptions.
                 missedLayouts++;
-                if (missedLayouts >= 6 && Visible) Hide();
+                if (missedLayouts >= 6) { if (Visible) Hide(); HideMirrors(); }
                 return;
             }
-            missedLayouts=0;
-            scale=s[0];
-            if (Bounds != r) Bounds=r;
-            if (!Visible) Show();
+            IntPtr primary=TaskbarLayout.PrimaryHandle;
+            TaskbarPlacement main=null;
+            foreach (TaskbarPlacement p in placements) if (p.Taskbar == primary) { main=p; break; }
+            if (main != null) {
+                missedLayouts=0; scale=main.Scale;
+                if (Bounds != main.Bounds) Bounds=main.Bounds;
+                if (!Visible) Show();
+            } else {
+                missedLayouts++;
+                if (missedLayouts >= 6 && Visible) Hide();
+            }
+            UpdateMirrors(placements,primary);
             RenderSurface();
-            TaskbarLayout.KeepAboveTaskbar(Handle);
+            if (Visible) TaskbarLayout.KeepAboveTaskbar(Handle);
+        }
+        void HideMirrors() {
+            foreach (MirrorSurface mirror in mirrors.Values) if (!mirror.IsDisposed) mirror.Hide();
+        }
+        void CloseMirrors() {
+            foreach (MirrorSurface mirror in mirrors.Values) if (!mirror.IsDisposed) { mirror.Close(); mirror.Dispose(); }
+            mirrors.Clear();
+        }
+        void UpdateMirrors(List<TaskbarPlacement> placements,IntPtr primary) {
+            var active=new HashSet<IntPtr>();
+            foreach (TaskbarPlacement p in placements) {
+                if (p.Taskbar == primary) continue;
+                active.Add(p.Taskbar);
+                MirrorSurface mirror;
+                if (!mirrors.TryGetValue(p.Taskbar,out mirror) || mirror.IsDisposed) {
+                    mirror=new MirrorSurface(menu); mirrors[p.Taskbar]=mirror;
+                }
+                mirror.Apply(p);
+            }
+            var stale=new List<IntPtr>();
+            foreach (var pair in mirrors) if (!active.Contains(pair.Key)) stale.Add(pair.Key);
+            foreach (IntPtr key in stale) {
+                MirrorSurface mirror=mirrors[key]; mirrors.Remove(key);
+                if (!mirror.IsDisposed) { mirror.Close(); mirror.Dispose(); }
+            }
         }
         static GraphicsPath RoundRect(Rectangle r, int radius) {
             var p=new GraphicsPath(); int d=radius*2;
@@ -170,7 +258,10 @@ namespace EcoFlowWidget {
         void OpenSettings() {
             using (var f=new SettingsForm(settings)) {
                 if (f.ShowDialog() == DialogResult.OK && f.Result != null) {
-                    try { f.Result.Save(); settings=f.Result; ApplyRefreshInterval(); reading=new Reading(); RefreshData(); }
+                    try {
+                        f.Result.Save(); settings=f.Result; ApplyRefreshInterval();
+                        Locate(); reading=new Reading(); RefreshData();
+                    }
                     catch { MessageBox.Show(L.T("saveerr"),"EcoFlow"); }
                 }
             }
@@ -210,7 +301,8 @@ namespace EcoFlowWidget {
             }
             MeasureLayout();
             tooltip.SetToolTip(this, tip + (settings.Demo ? "" : ("\n" + L.T(reading.Charging ? "tocharge" : "toempty"))));
-            if (IsHandleCreated && Visible) { RenderSurface(); Locate(); }
+            RenderSurface();
+            if (enabled) Locate();
         }
         string[] Values() {
             var values=new List<string>();
@@ -265,15 +357,22 @@ namespace EcoFlowWidget {
         protected override void OnPaintBackground(PaintEventArgs e) { }
         protected override void OnPaint(PaintEventArgs e) { }
         void RenderSurface() {
-            if (!IsHandleCreated || !Visible || Width <= 0 || Height <= 0) return;
+            if (IsHandleCreated && Visible) RenderSurface(Handle,Bounds,scale);
+            foreach (MirrorSurface mirror in mirrors.Values)
+                if (!mirror.IsDisposed && mirror.IsHandleCreated && mirror.Visible) RenderSurface(mirror.Handle,mirror.Bounds,mirror.ScaleFactor);
+        }
+        void RenderSurface(IntPtr handle,Rectangle bounds,float targetScale) {
+            if (handle == IntPtr.Zero || bounds.Width <= 0 || bounds.Height <= 0) return;
             bool light=false;
             try { using (var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) { light=key != null && Convert.ToInt32(key.GetValue("SystemUsesLightTheme",0)) != 0; } } catch { }
             Color fg=light ? Color.FromArgb(35,35,35) : Color.FromArgb(245,245,245);
             Color bg=light ? Color.FromArgb(45,255,255,255) : Color.FromArgb(55,35,35,35);
-            using (var bitmap=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb)) {
+            int width=Math.Max(1,(int)Math.Round(logicalWidth*targetScale));
+            int height=Math.Max(1,(int)Math.Round(32*targetScale));
+            using (var bitmap=new Bitmap(width,height,PixelFormat.Format32bppPArgb)) {
                 using (var g=Graphics.FromImage(bitmap)) {
                     g.Clear(Color.Transparent); g.SmoothingMode=SmoothingMode.AntiAlias;
-                    g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit; g.ScaleTransform(scale,scale);
+                    g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit; g.ScaleTransform(targetScale,targetScale);
                     using (var path=RoundRect(new Rectangle(0,0,logicalWidth-1,31),8))
                     using (var brush=new SolidBrush(bg))
                     using (var outline=new Pen(light ? Color.FromArgb(90,40,40,40) : Color.FromArgb(85,255,255,255),1)) {
@@ -291,7 +390,7 @@ namespace EcoFlowWidget {
                         }
                     }
                 }
-                LayeredSurface.Show(Handle,Location,bitmap);
+                LayeredSurface.Show(handle,bounds.Location,bitmap);
             }
         }
         static void DrawGlyph(Graphics g, Pen p, int x, int kind) {

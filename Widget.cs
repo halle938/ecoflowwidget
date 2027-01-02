@@ -20,6 +20,7 @@ namespace EcoFlowWidget {
         public bool Demo = true;
         public bool AutoStart = true;
         public bool ShowInputWhenCharging = false;
+        public bool ShowOnAllTaskbars = false;
         public int RefreshInterval = 1000;
         public static readonly int[] RefreshIntervals = { 500, 1000, 2000, 5000, 10000, 30000, 60000 };
         public static int SafeRefreshInterval(int value) { return Math.Max(500,Math.Min(60000,value)); }

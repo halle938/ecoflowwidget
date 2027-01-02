@@ -24,7 +24,13 @@ namespace EcoFlowWidget {
             {"fr|showinput","Afficher aussi la puissance d’entrée en charge"}, {"es|showinput","Mostrar también la potencia de entrada al cargar"},
             {"pl|showinput","Pokazuj też moc wejściową podczas ładowania"}, {"it|showinput","Mostra anche la potenza in ingresso durante la carica"},
             {"pt|showinput","Mostrar também a potência de entrada ao carregar"}, {"zh|showinput","充电时同时显示输入功率"},
-            {"ja|showinput","充電中は入力電力も表示"}, {"ko|showinput","충전 중 입력 전력도 표시"}
+            {"ja|showinput","充電中は入力電力も表示"}, {"ko|showinput","충전 중 입력 전력도 표시"},
+            {"en|alltaskbars","Show on all taskbars"}, {"ru|alltaskbars","Показывать на всех панелях задач"},
+            {"uk|alltaskbars","Показувати на всіх панелях завдань"}, {"de|alltaskbars","Auf allen Taskleisten anzeigen"},
+            {"fr|alltaskbars","Afficher sur toutes les barres des tâches"}, {"es|alltaskbars","Mostrar en todas las barras de tareas"},
+            {"pl|alltaskbars","Pokazuj na wszystkich paskach zadań"}, {"it|alltaskbars","Mostra su tutte le barre delle applicazioni"},
+            {"pt|alltaskbars","Mostrar em todas as barras de tarefas"}, {"zh|alltaskbars","在所有任务栏显示"},
+            {"ja|alltaskbars","すべてのタスクバーに表示"}, {"ko|alltaskbars","모든 작업 표시줄에 표시"}
         };
         static readonly Dictionary<string,string[]> words=new Dictionary<string,string[]> {
             {"en", Split("Settings|Show on taskbar|Refresh now|Exit|Station connection and display|Get keys|Access Key|Secret Key|Serial number|Region|Capacity, Wh|Demo mode|Leave the serial number blank to find a station automatically. Capacity is used if the station does not report time. Keys are encrypted.|Save|Cancel|Enter capacity in Wh or 0.|Both keys are required for cloud access.|Could not save settings.|EcoFlow Widget is already running. Check the system tray.|Open developer-eu.ecoflow.com in your browser.|EcoFlow API error {0}. Check the keys and region.|No devices in the EcoFlow account.|Could not read the device list.|This model's data fields were not recognized.|Cannot reach EcoFlow.|EcoFlow: HTTP {0}.|Demo|Until charged|Until empty|W|h|min")},
